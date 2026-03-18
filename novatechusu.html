@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nova Tech | Store</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root { --primary: #6366f1; --dark: #0f172a; --accent: #10b981; }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: #f1f5f9; margin: 0; }
+        
+        header { background: var(--dark); padding: 2rem; text-align: center; color: white; clip-path: polygon(0 0, 100% 0, 100% 85%, 0 100%); }
+        header h1 { font-weight: 800; letter-spacing: -2px; font-size: 2.5rem; margin: 0; }
+        header span { color: var(--primary); }
+
+        .container { max-width: 1100px; margin: -20px auto 50px; padding: 0 20px; }
+
+        .products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 2rem; }
+        .product-card { background: white; border-radius: 24px; overflow: hidden; box-shadow: 0 10px 20px rgba(0,0,0,0.05); transition: 0.4s; border: 1px solid #e2e8f0; }
+        .product-card:hover { transform: translateY(-10px); box-shadow: 0 20px 30px rgba(0,0,0,0.1); }
+        
+        /* Imagen Clickable */
+        .img-container { height: 200px; overflow: hidden; position: relative; cursor: zoom-in; }
+        .product-img { width: 100%; height: 100%; object-fit: cover; transition: 0.5s; }
+        .product-card:hover .product-img { transform: scale(1.1); }
+        
+        .content { padding: 1.5rem; }
+        .price { font-size: 1.8rem; font-weight: 800; color: var(--primary); margin: 0.5rem 0; }
+        .stock-tag { font-size: 0.8rem; font-weight: 600; padding: 4px 10px; border-radius: 20px; background: #f1f5f9; display: inline-block; }
+
+        .btn-buy { 
+            background: var(--dark); color: white; border: none; padding: 15px; 
+            border-radius: 14px; font-weight: 700; cursor: pointer; width: 100%; margin-top: 1rem; transition: 0.3s;
+        }
+        .btn-buy:hover { background: var(--primary); }
+        .btn-buy:disabled { background: #cbd5e1; cursor: not-allowed; }
+
+        /* MODAL COMÚN (Ticket y Zoom) */
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.9); justify-content: center; align-items: center; z-index: 1000;
+        }
+
+        /* Estilo Ticket */
+        .ticket-box { background: white; padding: 25px; border-radius: 20px; width: 350px; }
+        #ticket-printable { padding: 20px; border: 1px solid #eee; background: #fff; font-family: monospace; color: #333; }
+        .ticket-line { border-top: 1px dashed #000; margin: 10px 0; }
+        .ticket-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
+
+        /* Estilo Zoom Imagen */
+        .zoom-content { max-width: 90%; max-height: 90%; border-radius: 15px; box-shadow: 0 0 30px rgba(0,0,0,0.5); }
+
+        .btn-pdf { background: #ef4444; color: white; border: none; padding: 10px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+        .btn-ws { background: #25d366; color: white; border: none; padding: 10px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+        .btn-close { background: #f1f5f9; border: none; padding: 10px; border-radius: 8px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<header><h1>NOVA<span>TECH</span></h1></header>
+
+<div class="container">
+    <div id="gridProductos" class="products-grid"></div>
+</div>
+
+<div id="modalZoom" class="modal" onclick="this.style.display='none'">
+    <img id="imgZoomed" class="zoom-content">
+</div>
+
+<div id="modalTicket" class="modal">
+    <div class="ticket-box">
+        <div id="ticket-printable">
+            <h2 style="text-align:center; margin:0">NOVA TECH</h2>
+            <p style="text-align:center; font-size:10px">Ticket de Compra Electrónico</p>
+            <div class="ticket-line"></div>
+            <p id="t-fecha"></p>
+            <p id="t-orden"></p>
+            <div class="ticket-line"></div>
+            <h3 id="t-prod"></h3>
+            <p id="t-precio" style="font-size: 20px; font-weight: bold;"></p>
+            <div class="ticket-line"></div>
+            <p style="text-align:center">¡GRACIAS POR SU PREFERENCIA!</p>
+        </div>
+        <div class="ticket-actions">
+            <button class="btn-pdf" onclick="descargarPDF()">📄 PDF</button>
+            <button class="btn-ws" onclick="enviarWhatsApp()">💬 WhatsApp</button>
+            <button class="btn-close" style="grid-column: span 2;" onclick="document.getElementById('modalTicket').style.display='none'">Cerrar</button>
+        </div>
+    </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-database-compat.js"></script>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyASGPL-OKfvprNSA5sPL_76imrrmgtL-xM",
+        authDomain: "novatech-e63d2.firebaseapp.com",
+        databaseURL: "https://novatech-e63d2-default-rtdb.firebaseio.com",
+        projectId: "novatech-e63d2",
+        storageBucket: "novatech-e63d2.firebasestorage.app",
+        messagingSenderId: "475057620904",
+        appId: "1:475057620904:web:2a25ee62b3522d2dcebf9d"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    const prodsRef = db.ref('productos');
+
+    let compraActual = {};
+
+    prodsRef.on('value', (snapshot) => {
+        const grid = document.getElementById("gridProductos");
+        grid.innerHTML = "";
+        const data = snapshot.val();
+        if(data) {
+            Object.keys(data).forEach(id => {
+                const item = data[id];
+                const agotado = item.stock <= 0;
+                grid.innerHTML += `
+                    <div class="product-card">
+                        <div class="img-container" onclick="verImagen('${item.imagen}')">
+                            <img src="${item.imagen || 'https://via.placeholder.com/500'}" class="product-img">
+                        </div>
+                        <div class="content">
+                            <span class="stock-tag" style="color: ${agotado ? '#ef4444' : '#10b981'}">
+                                ${agotado ? '⚠️ AGOTADO' : '● ' + item.stock + ' Disponibles'}
+                            </span>
+                            <h3 style="margin: 10px 0 5px 0">${item.nombre}</h3>
+                            <div class="price">$${item.precio.toLocaleString()}</div>
+                            <button class="btn-buy" onclick="comprar('${id}', '${item.nombre}', ${item.precio}, ${item.stock})" ${agotado ? 'disabled' : ''}>
+                                ${agotado ? 'SIN EXISTENCIAS' : 'COMPRAR AHORA'}
+                            </button>
+                        </div>
+                    </div>`;
+            });
+        }
+    });
+
+    function verImagen(url) {
+        document.getElementById("imgZoomed").src = url;
+        document.getElementById("modalZoom").style.display = "flex";
+    }
+
+    function comprar(id, nombre, precio, stock) {
+        db.ref('productos/' + id).update({ stock: stock - 1 });
+        compraActual = { nombre, precio, orden: Math.floor(Math.random() * 100000), fecha: new Date().toLocaleString() };
+        document.getElementById("t-fecha").innerText = "Fecha: " + compraActual.fecha;
+        document.getElementById("t-orden").innerText = "Orden: #" + compraActual.orden;
+        document.getElementById("t-prod").innerText = compraActual.nombre;
+        document.getElementById("t-precio").innerText = "Total: $" + compraActual.precio.toLocaleString();
+        document.getElementById("modalTicket").style.display = "flex";
+    }
+
+    function descargarPDF() {
+        const element = document.getElementById('ticket-printable');
+        html2pdf().set({ margin: 1, filename: `Ticket_${compraActual.orden}.pdf`, html2canvas: { scale: 2 } }).from(element).save();
+    }
+
+    function enviarWhatsApp() {
+        const msj = `¡Hola! Compra en Nova Tech:%0A*Producto:* ${compraActual.nombre}%0A*Orden:* #${compraActual.orden}%0A*Total:* $${compraActual.precio.toLocaleString()}`;
+        window.open(`https://wa.me/527291449145?text=${msj}`, '_blank');
+    }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Nova Tech | Admin Panel</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary: #6366f1; --dark: #0f172a; }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: #f1f5f9; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        
+        /* Pantalla de Bloqueo */
+        #login-screen { text-align: center; background: white; padding: 40px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        input { padding: 12px; border: 2px solid #e2e8f0; border-radius: 10px; margin: 10px 0; width: 100%; box-sizing: border-box; }
+        .btn { background: var(--dark); color: white; border: none; padding: 12px 25px; border-radius: 10px; cursor: pointer; font-weight: bold; width: 100%; }
+
+        /* Panel Oculto */
+        #admin-content { display: none; width: 90%; max-width: 1000px; background: white; padding: 30px; border-radius: 20px; margin: 20px; }
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 30px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { padding: 12px; border-bottom: 1px solid #eee; text-align: left; }
+        .btn-delete { background: #fee2e2; color: #ef4444; border: none; padding: 5px 10px; border-radius: 5px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen">
+        <h2>🔐 Acceso Nova Tech</h2>
+        <input type="password" id="passInput" placeholder="Contraseña de administrador">
+        <button class="btn" onclick="verificarPass()">Entrar al Panel</button>
+    </div>
+
+    <div id="admin-content">
+        <h1>📦 Gestión de Inventario</h1>
+        <div class="form-grid">
+            <input type="text" id="nombre" placeholder="Producto">
+            <input type="number" id="precio" placeholder="Precio">
+            <input type="number" id="stock" placeholder="Stock Inicial">
+            <input type="text" id="imagen" placeholder="URL Imagen">
+            <button class="btn" style="background: var(--primary)" onclick="agregar()">Añadir</button>
+        </div>
+
+        <table id="tablaProductos">
+            <thead>
+                <tr>
+                    <th>Imagen</th>
+                    <th>Producto</th>
+                    <th>Precio</th>
+                    <th>Stock Actual</th>
+                    <th>Acción</th>
+                </tr>
+            </thead>
+            <tbody id="listaItems"></tbody>
+        </table>
+        <button class="btn-close" onclick="location.reload()" style="margin-top:20px; cursor:pointer; background:none; border:none; color:gray">🔒 Cerrar Sesión</button>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-database-compat.js"></script>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyASGPL-OKfvprNSA5sPL_76imrrmgtL-xM",
+            authDomain: "novatech-e63d2.firebaseapp.com",
+            databaseURL: "https://novatech-e63d2-default-rtdb.firebaseio.com",
+            projectId: "novatech-e63d2",
+            storageBucket: "novatech-e63d2.firebasestorage.app",
+            messagingSenderId: "475057620904",
+            appId: "1:475057620904:web:2a25ee62b3522d2dcebf9d"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        function verificarPass() {
+            const pass = document.getElementById("passInput").value;
+            if(pass === "ken2019") { // CAMBIA "ken2019" POR TU CLAVE REAL
+                document.getElementById("login-screen").style.display = "none";
+                document.getElementById("admin-content").style.display = "block";
+                cargarTabla();
+            } else {
+                alert("Contraseña incorrecta");
+            }
+        }
+
+        function agregar() {
+            const n = document.getElementById("nombre").value;
+            const p = document.getElementById("precio").value;
+            const s = document.getElementById("stock").value;
+            const i = document.getElementById("imagen").value;
+            if(n && p && s) {
+                db.ref('productos').push({ nombre: n, precio: parseFloat(p), stock: parseInt(s), imagen: i });
+                alert("Agregado");
+            }
+        }
+
+        function cargarTabla() {
+            db.ref('productos').on('value', (snap) => {
+                const data = snap.val();
+                const lista = document.getElementById("listaItems");
+                lista.innerHTML = "";
+                if(data) {
+                    Object.keys(data).forEach(id => {
+                        const it = data[id];
+                        lista.innerHTML += `
+                            <tr>
+                                <td><img src="${it.imagen}" width="40"></td>
+                                <td>${it.nombre}</td>
+                                <td>$${it.precio}</td>
+                                <td><b>${it.stock}</b></td>
+                                <td><button class="btn-delete" onclick="eliminar('${id}')">Borrar</button></td>
+                            </tr>
+                        `;
+                    });
+                }
+            });
+        }
+
+        function eliminar(id) {
+            if(confirm("¿Seguro?")) db.ref('productos/' + id).remove();
+        }
+    </script>
+</body>
+</html>
